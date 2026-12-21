@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Mock-up: Help tab</title>
+    <link rel="stylesheet" href="common.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <div class="mockup-banner">Mock-up</div>
+    <div class="scene-label">Help: what each feature does and why, and the /quill commands</div>
+    <script src="mock.js"></script>
+    <script>
+      // DrawHelp: eight sections (title, separator, what, "Why: ..."), then the command line; scrolled to the top.
+      document.getElementById("root").innerHTML = Q.backdrop() + Q.win({ left: 450, top: 14, width: 640, height: 690, scroll: 0 }, Q.mainTabs(4) + Q.helpTab());
+      Q.applyScroll(document);
+    </script>
+  </body>
+</html>

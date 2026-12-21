@@ -9,6 +9,23 @@ boundaries and sends them, paced, to Say, Emote, Party, Tell or Reply — only w
 
 > **No support will be provided. This software is to be used as is, without warranty of any kind.**
 
+## Screenshots
+
+These are mock-ups built from the window code, not in-game captures.
+
+| | |
+| --- | --- |
+| ![Write tab with Scene chat and spelling](docs/screenshots/01-write-scene-chat.png)<br>**Write** — Scene chat above the draft, channel, marker buttons, and Spelling suggestions. | ![Split preview, Send and Resend](docs/screenshots/02-preview-send-resend.png)<br>**Preview and send** — each chunk with its byte count; after Stop, Resend for the chunks that did not go out. |
+| ![Templates tab and Fill in popup](docs/screenshots/03-templates-fill-in.png)<br>**Templates** — search, pinned first, and the Fill in popup for a `{?reason}`. | ![History tab](docs/screenshots/04-history.png)<br>**History** — recent posts with channel and target, partial posts marked, Open in draft and Resend. |
+| ![Settings tab](docs/screenshots/05-settings.png)<br>**Settings** — continuation marker, OOC brackets, markers, pacing, RP name and spell check. | ![Help tab](docs/screenshots/06-help.png)<br>**Help** — what each feature does and why, and the commands. |
+
+### Mock-up video
+
+![Mock-up walkthrough](docs/videos/mockup-walkthrough.gif)
+
+[MP4 version](docs/videos/mockup-walkthrough.mp4) (~15 s, H.264 1280x720): write a post, preview how it splits, send it in
+step mode, insert a template. The gold Mock-up label stays on for the whole video; it is not a real in-game capture.
+
 ## What it does
 
 - **Smart splitting** — a post is cut into lines of at most 470 bytes, at a sentence end when possible, else at a

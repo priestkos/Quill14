@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Mock-up walkthrough: Quill14</title>
+    <link rel="stylesheet" href="../../screenshots/src/common.css" />
+    <style>
+      .layer { position: absolute; inset: 0; }
+      #measure { visibility: hidden; }
+    </style>
+  </head>
+  <body>
+    <div id="bg"></div>
+    <div class="layer" id="prev"></div>
+    <div class="layer" id="cur"></div>
+    <div class="layer" id="measure"></div>
+    <div id="chat"></div>
+    <div class="cursor" id="cursor"><svg width="20" height="26" viewBox="0 0 20 26"><path d="M2 1 L2 21 L7 16 L11 25 L14 24 L10 15 L17 15 Z" fill="#fff" stroke="#000" stroke-width="1.4"/></svg><div class="ring"></div></div>
+    <div class="mockup-banner">Mock-up</div>
+    <div class="caption" id="caption"></div>
+    <script src="../../screenshots/src/mock.js"></script>
+    <script>
+      // Four beats on one "Quill" window (MainWindow.cs). Every state below is a state the code draws; see the comments.
+      const WIN = { left: 340, top: 14, width: 620, height: 640 }; // Size 620x640 on first use
+      const BEATS = [
+        { start: 0, caption: "Write: a post in the draft, with the scene chat above it" },
+        { start: 3.4, caption: "Preview: chunks cut at sentence ends, each with its byte count" },
+        { start: 6.6, caption: "Step mode: Send next releases one chunk, at least 2 s apart" },
+        { start: 10.2, caption: "Templates: {?reason} asks, Insert adds it to the draft" },
+      ];
+      const FADE = 0.3;
+
+      // ---- the post: paragraph 1 is already in the draft; the last paragraph is typed word by word (no partial
+      // words, so the spell check never flags a half-typed word).
+      const P1 = Q.POST_LINES.slice(0, 11).join("\n");
+      const P3 = Q.POST_LINES.slice(12).join("\n");
+      const P3_TOKENS = P3.match(/\S+\s*/g);
+      const TYPE_FROM = 0.4, TYPE_TO = 3.0;
+      const C2_ALONE = Q.CHUNKS[1].replace(/ \(c\)$/, ""); // last chunk: no continuation marker
+      function typedP3(t) {
+        const k = Math.max(0, Math.min(P3_TOKENS.length, Math.floor(((t - TYPE_FROM) / (TYPE_TO - TYPE_FROM)) * P3_TOKENS.length)));
+        return P3_TOKENS.slice(0, k).join("");
+      }
+      // Splitter.Split on the draft while typing: paragraph 1 always cuts into the same two pieces (Q.CHUNKS[0..1]);
+      // once the new paragraph has text it is a third chunk and chunk 2 gets " (c)". A marker still open at the end
+      // of the typed text is reported as a warning ("Unclosed {Name} marker {Open}…{Close}.").
+      function splitWhileTyping(p3) {
+        const body = p3.replace(/\s+/g, " ").trim();
+        if (!body) return { chunks: [Q.CHUNKS[0], C2_ALONE], warnings: [] };
+        const warnings = [];
+        if ((body.match(/\*/g) || []).length % 2) warnings.push("Unclosed Action marker *\u2026*.");
+        if ((body.match(/"/g) || []).length % 2) warnings.push("Unclosed Dialogue marker \"\u2026\".");
+        return { chunks: [Q.CHUNKS[0], Q.CHUNKS[1], body], warnings };
+      }
+
+      // ---- the send: Outbox in step mode, SpacingMs 2500 (Configuration default; jitter left at 0 here)
+      const T_SEND = 6.6, T_C1 = 6.75, T_NEXT = 7.6, T_C2 = 9.25, T_REST = 9.8, T_C3 = 11.75;
+      function postState(t) {
+        if (t < T_SEND) return null;
+        if (t < T_C1) return { status: "Checking\u2026", waiting: false, states: ["held", "held", "held"] };
+        if (t < T_NEXT) return { status: "Sending 1/3 \u2192 /em", waiting: true, next: 1, states: ["sent", "held", "held"] };
+        if (t < T_C2) return { status: "Sending 1/3 \u2192 /em", waiting: false, states: ["sent", "queued", "held"] };
+        if (t < T_REST) return { status: "Sending 2/3 \u2192 /em", waiting: true, next: 2, states: ["sent", "sent", "held"] };
+        if (t < T_C3) return { status: "Sending 2/3 \u2192 /em", waiting: false, states: ["sent", "sent", "queued"] };
+        return "done"; // last chunk out: EndPost, the timeline hides (nothing left unsent)
+      }
+
+      // ---- beat 4 times
+      const T_DRAFT2 = 10.5, T_TEMPL = 10.95, T_B = 11.3, T_R = 11.5, T_SEL = 11.9, T_DBL = 12.1, T_TYPE = [12.35, 12.5, 12.65, 12.8],
+        T_INSERT = 13.2, T_WRITE = 13.65;
+      const SCENE_EXTRA = ["22:02", "S", "Wol Companion: Smells wonderful in here."];
+
+      function writeState(t, extra) {
+        const post = postState(t);
+        const busy = post && post !== "done";
+        const base = { drafts: ["Scene 1", "Scene 2"], step: t >= 6.0,
+          send: busy ? { busy: true, status: post.status, waiting: post.waiting, next: post.next, count: 3 } : {},
+          timeline: busy ? { busy: true, states: post.states } : null };
+        return { ...base, ...extra };
+      }
+
+      // Returns the window body, the main tab and any popup for time t.
+      function stateAt(t) {
+        if (t < 3.4) {
+          const p3 = typedP3(t);
+          const sp = splitWhileTyping(p3);
+          const scene = t >= 1.6 ? [...Q.SCENE, SCENE_EXTRA] : Q.SCENE;
+          const lines = (P1 + "\n\n" + p3).split("\n");
+          return { tab: 0, scroll: 0, body: Q.writeTab(writeState(t, { sceneOpen: true, scene, active: 0, channel: "Emote", prefix: "/em",
+            lines, editorScroll: "bottom", caret: true, preview: sp.chunks, warnings: sp.warnings })) };
+        }
+        if (t < T_DRAFT2) {
+          // preview child scrolled by the mouse wheel from the top to the end, 3.9 .. 5.6 s
+          const k = Math.max(0, Math.min(1, (t - 3.9) / 1.7));
+          const ease = k * k * (3 - 2 * k);
+          return { tab: 0, body: Q.writeTab(writeState(t, { sceneOpen: false, active: 0, channel: "Emote", prefix: "/em", lines: Q.POST_LINES,
+            editorScroll: 0, preview: Q.CHUNKS, previewScroll: "f" + ease.toFixed(4) })) };
+        }
+        if (t < T_TEMPL) // Scene 2: an empty Say draft; the post on Scene 1 keeps its controls (they belong to the post)
+          return { tab: 0, body: Q.writeTab(writeState(t, { sceneOpen: false, active: 1, channel: "Say", prefix: "/s", lines: [""], preview: [] })) };
+        if (t < T_WRITE) {
+          const search = t >= T_R ? "br" : t >= T_B ? "b" : "";
+          // Templates.Rank(list, query), run on Q.TEMPLATES: pinned first, then name prefix, then tag/body matches
+          const list = search === "br" ? Q.RANK_BR : search === "b" ? ["Seat guests", "Bar order", "BRB", "Farewell", "Last call"] : ["Seat guests", "Greeting", "Bar order", "Farewell", "BRB", "Last call"];
+          const selected = t >= T_SEL ? "BRB" : null;
+          let popup = null;
+          if (t >= T_DBL && t < T_INSERT) {
+            const typed = "door".slice(0, T_TYPE.filter((x) => t >= x).length);
+            popup = { name: "BRB", fields: [["reason", typed]], left: 470, top: 300, width: 340 };
+          }
+          const body = Q.templatesTab({ list, selected, search, searchActive: t < T_SEL });
+          return { tab: 1, body: t >= T_INSERT ? body.replace("Used 3 time(s)", "Used 4 time(s)") : body, popup }; // UseIf counts the insert
+        }
+        // CompleteTemplate: an empty draft takes the resolved text "(brb, door)"; Say, one chunk of 14 bytes
+        return { tab: 0, body: Q.writeTab(writeState(t, { sceneOpen: false, active: 1, channel: "Say", prefix: "/s", lines: ["(brb, door)"],
+          preview: ["(brb, door)"], hoverSend: t >= 14.3 })) };
+      }
+
+      function render(el, t) {
+        const s = stateAt(t);
+        el.innerHTML = Q.win({ ...WIN, scroll: s.scroll, inactive: !!s.popup }, Q.mainTabs(s.tab) + s.body) + (s.popup ? Q.fillPopup(s.popup) : "");
+        Q.applyScroll(el);
+      }
+
+      // ---- chat lines the posted chunks print ("Wol Adventurer" + text for /em), outside the window
+      function chatAt(t) {
+        const lines = [];
+        if (t >= T_C1) lines.push(["", Q.ME + " " + Q.CHUNKS[0]]);
+        if (t >= T_C2) lines.push(["", Q.ME + " " + Q.CHUNKS[1]]);
+        if (t >= T_C3) lines.push(["", Q.ME + " " + Q.CHUNKS[2]]);
+        return lines.length ? Q.chat(lines, { left: 16, bottom: 72, width: 310, size: 12 }) : "";
+      }
+
+      // ---- cursor: keyframes aim at element centres measured in the state of that moment
+      const KEYS = [
+        { t: 0, sel: "#editor", dx: 120, dy: 40 }, { t: 3.0, sel: "#editor", dx: 120, dy: 40 },
+        { t: 3.35, sel: "#scenehead", click: true },
+        { t: 4.0, sel: "#preview", dx: 60 }, { t: 5.6, sel: "#preview", dx: 60 },
+        { t: 6.0, sel: "#step .box", click: true },
+        { t: 6.55, sel: "#send", click: true },
+        { t: 7.6, sel: "#sendnext", click: true, at: 7.55 },
+        { t: 9.8, sel: "#sendrest", click: true, at: 9.75 },
+        { t: 10.5, sel: "#draft-1", click: true, at: 10.45 },
+        { t: 10.95, sel: "#main-1", click: true, at: 10.9 },
+        { t: 11.6, sel: "#search", dx: -60, at: 11.25 },
+        { t: 11.9, sel: "#t-BRB", dx: -200, click: true },
+        { t: 12.1, sel: "#t-BRB", dx: -200, click: true, at: 11.95 },
+        { t: 13.2, sel: "#fill-ok", click: true, at: 12.3 },
+        { t: 13.65, sel: "#main-0", click: true, at: 13.3 },
+        { t: 14.5, sel: "#send", at: 14.0 },
+        { t: 15, sel: "#send" },
+      ];
+      const measure = document.getElementById("measure");
+      for (const k of KEYS) {
+        render(measure, Math.max(0, k.t - 0.02)); // the state the click lands on
+        const el = measure.querySelector(k.sel);
+        const r = el.getBoundingClientRect();
+        k.x = r.left + r.width / 2 + (k.dx || 0);
+        k.y = r.top + r.height / 2 + (k.dy || 0);
+      }
+      measure.innerHTML = "";
+      const smooth = (k) => k * k * (3 - 2 * k);
+      function cursorAt(t) {
+        // between key i-1 and key i the cursor moves from (start = key.at or previous key time) to key.t
+        let prev = KEYS[0];
+        for (const k of KEYS) {
+          if (t <= k.t) {
+            const from = Math.max(prev.t, k.at ?? prev.t);
+            const u = k.t === from ? 1 : Math.max(0, Math.min(1, (t - from) / (k.t - from)));
+            const e = smooth(u);
+            return { x: prev.x + (k.x - prev.x) * e, y: prev.y + (k.y - prev.y) * e };
+          }
+          prev = k;
+        }
+        return { x: prev.x, y: prev.y };
+      }
+      const CLICKS = KEYS.filter((k) => k.click).map((k) => k.t);
+
+      document.getElementById("bg").innerHTML = Q.backdrop();
+      const cur = document.getElementById("cur"), prevL = document.getElementById("prev");
+      window.seekWalkthrough = function (t) {
+        let bi = 0;
+        BEATS.forEach((b, i) => { if (t >= b.start) bi = i; });
+        render(cur, t);
+        const since = t - BEATS[bi].start;
+        if (bi > 0 && since < FADE) {
+          render(prevL, BEATS[bi].start - 0.001);
+          prevL.style.opacity = String(1 - since / FADE);
+          cur.style.opacity = String(since / FADE);
+        } else {
+          prevL.innerHTML = "";
+          cur.style.opacity = "1";
+        }
+        document.getElementById("chat").innerHTML = chatAt(t);
+        const cap = document.getElementById("caption");
+        cap.textContent = BEATS[bi].caption;
+        cap.style.opacity = String(bi > 0 && since < FADE ? 0.4 + 0.6 * (since / FADE) : 1);
+        const c = cursorAt(t);
+        const cu = document.getElementById("cursor");
+        cu.style.left = c.x + "px";
+        cu.style.top = c.y + "px";
+        const ring = cu.querySelector(".ring");
+        const d = CLICKS.map((x) => t - x).filter((x) => x >= 0 && x < 0.35)[0];
+        ring.style.opacity = d == null ? "0" : String(1 - d / 0.35);
+        ring.style.transform = d == null ? "scale(0.5)" : `scale(${0.5 + d * 2})`;
+      };
+      window.seekWalkthrough(0);
+    </script>
+  </body>
+</html>

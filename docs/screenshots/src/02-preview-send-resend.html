@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Mock-up: Split preview, Send and the Resend row</title>
+    <link rel="stylesheet" href="common.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <div class="mockup-banner">Mock-up</div>
+    <div class="scene-label">Split preview: each chunk with its byte count against 470 B and the (c) continuation marker; Send, Step mode, and the last post's chunk row after Stop, with Resend for chunks 2 and 3</div>
+    <script src="mock.js"></script>
+    <script>
+      // Scene chat collapsed. Step mode was on; chunk 1 went out, then Stop: Plugin.Stop echoes "[Quill] Stopped: 2 chunk(s) not sent."
+      // and PostTimeline.Drop marks chunks 2 and 3 NotSent (yellow) with Resend. Not busy, so Send is offered again.
+      const body = Q.mainTabs(0) + Q.writeTab({ sceneOpen: false, drafts: ["Scene 1", "Scene 2"], active: 0, channel: "Emote", prefix: "/em",
+        lines: Q.POST_LINES, editorScroll: 0, preview: Q.CHUNKS, previewScroll: 0, step: true,
+        timeline: { busy: false, states: ["sent", "notsent", "notsent"] } });
+      document.getElementById("root").innerHTML = Q.backdrop() + Q.win({ left: 450, top: 14, width: 640, height: 640 }, body) +
+        Q.chat([["", Q.ME + " " + Q.CHUNKS[0]], ["echo", "[Quill] Stopped: 2 chunk(s) not sent."]], { left: 24, top: 360, width: 400 });
+      Q.applyScroll(document);
+      const r = document.getElementById("resend-2").getBoundingClientRect();
+      document.body.insertAdjacentHTML("beforeend", Q.tooltip("Send chunk 2 again to /em, checked and spaced like any post.", r.left + 8, r.bottom + 4));
+    </script>
+  </body>
+</html>

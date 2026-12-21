@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Mock-up: Templates tab and the Fill in popup</title>
+    <link rel="stylesheet" href="common.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <div class="mockup-banner">Mock-up</div>
+    <div class="scene-label">Templates: search, the pinned ★ template first, the editor for BRB, and the Fill in popup asking for its {?reason} before Insert</div>
+    <script src="mock.js"></script>
+    <script>
+      // DrawTemplates with an empty search: Templates.Rank order. Double-clicking BRB opens the "Fill in###quillfill" modal.
+      const body = Q.mainTabs(1) + Q.templatesTab({ list: ["Seat guests", "Greeting", "Bar order", "Farewell", "BRB", "Last call"], selected: "BRB" });
+      document.getElementById("root").innerHTML = Q.backdrop() + Q.win({ left: 450, top: 14, width: 640, height: 640, inactive: true }, body) +
+        Q.fillPopup({ name: "BRB", fields: [["reason", "door"]], left: 470, top: 300, width: 340 });
+      Q.applyScroll(document);
+    </script>
+  </body>
+</html>

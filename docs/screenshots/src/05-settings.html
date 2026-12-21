@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Mock-up: Settings tab</title>
+    <link rel="stylesheet" href="common.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <div class="mockup-banner">Mock-up</div>
+    <div class="scene-label">Settings: continuation marker and presets, OOC brackets, the marker table, seconds between chunks (2.5 s default), RP name for {me}, spell check and your dictionary</div>
+    <script src="mock.js"></script>
+    <script>
+      // DrawSettings, logged in (MyContentId != 0): Configuration defaults, two words in the user's dictionary.
+      document.getElementById("root").innerHTML = Q.backdrop() + Q.win({ left: 450, top: 14, width: 640, height: 640 }, Q.mainTabs(3) + Q.settingsTab());
+      Q.applyScroll(document);
+    </script>
+  </body>
+</html>

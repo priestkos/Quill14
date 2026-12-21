@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Mock-up: Write tab with Scene chat and spelling</title>
+    <link rel="stylesheet" href="common.css" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <div class="mockup-banner">Mock-up</div>
+    <div class="scene-label">Write tab (/quill): Scene chat lists Say, /em and Party lines above the draft; channel radios, marker buttons, and the Spelling row with its suggestions popup</div>
+    <script src="mock.js"></script>
+    <script>
+      // MainWindow.DrawWrite: Scene chat open (Config defaults), draft "Scene 1" on Emote, two typos found by SpellChecker.Check.
+      const body = Q.mainTabs(0) + Q.writeTab({ sceneOpen: true, drafts: ["Scene 1", "Scene 2"], active: 0, channel: "Emote", prefix: "/em",
+        lines: Q.TYPO_LINES, editorScroll: 0, spelling: Q.TYPOS, preview: Q.CHUNKS, step: false });
+      document.getElementById("root").innerHTML = Q.backdrop() + Q.win({ left: 450, top: 14, width: 640, height: 690, scroll: 0 }, body);
+      Q.applyScroll(document);
+      // The ##spell popup opened from the "biscuts" button: one occurrence, so no "this one" buttons.
+      const b = document.getElementById("sp-biscuts").getBoundingClientRect();
+      const pop = document.createElement("div");
+      pop.innerHTML = `<div class="win popup" style="left:${b.left + 10}px;top:${b.bottom + 2}px;width:230px;height:auto"><div class="wbody">` +
+        Q.SUGGEST.biscuts.map((s, i) => `<div class="sel-row${i === 1 ? " hover" : ""}">${Q.esc(s)}</div>`).join("") +
+        `<div class="sep"></div><div class="sel-row">Add "biscuts" to dictionary</div></div></div>`;
+      document.body.appendChild(pop.firstChild);
+    </script>
+  </body>
+</html>

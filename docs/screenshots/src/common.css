@@ -1,0 +1,141 @@
+/* Quill14 mock-up chrome: 1280x720 canvas, illustrated backdrop, and a stock Dear ImGui / Dalamud dark window.
+   MainWindow.cs pushes no window colours or styles (only text colours), so these are ImGui's default dark colours. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1280px; height: 720px; overflow: hidden; }
+body {
+  position: relative;
+  font-family: "Noto Sans", "Segoe UI", system-ui, sans-serif;
+  font-size: 13px;
+  line-height: 17px;
+  color: #ffffff;
+  background: #0b0f17;
+}
+
+/* ---------------------------------------------------------------- backdrop (illustrated, not a game screenshot) */
+.backdrop { position: absolute; inset: 0; overflow: hidden;
+  background:
+    radial-gradient(ellipse 30% 22% at 18% 30%, rgba(255, 196, 120, 0.22), transparent 70%),
+    radial-gradient(ellipse 22% 16% at 78% 24%, rgba(255, 170, 90, 0.16), transparent 70%),
+    radial-gradient(ellipse 60% 40% at 50% 110%, rgba(90, 60, 40, 0.55), transparent 70%),
+    linear-gradient(180deg, #1b1a26 0%, #241d22 45%, #2c2018 72%, #1a130e 100%); }
+.backdrop::before { /* beams and a counter, as soft shapes */
+  content: ""; position: absolute; inset: 0;
+  background:
+    linear-gradient(90deg, transparent 8%, rgba(70, 48, 32, 0.55) 8%, rgba(70, 48, 32, 0.55) 10%, transparent 10%,
+      transparent 46%, rgba(70, 48, 32, 0.45) 46%, rgba(70, 48, 32, 0.45) 47.5%, transparent 47.5%,
+      transparent 88%, rgba(70, 48, 32, 0.55) 88%, rgba(70, 48, 32, 0.55) 90%, transparent 90%),
+    linear-gradient(180deg, transparent 66%, rgba(92, 60, 36, 0.75) 66%, rgba(60, 38, 24, 0.85) 71%, transparent 71%);
+}
+.backdrop::after { content: ""; position: absolute; inset: 0;
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.10) 0 1px, transparent 1px 3px); }
+.lamp { position: absolute; width: 18px; height: 26px; border-radius: 6px 6px 9px 9px;
+  background: radial-gradient(circle at 50% 60%, #ffe2a8, #e39a3c 60%, #7a4a1c);
+  box-shadow: 0 0 40px 18px rgba(255, 190, 100, 0.25); }
+
+/* ---------------------------------------------------------------- mock-up labels */
+.mockup-banner { position: absolute; top: 12px; right: 12px; z-index: 9999; padding: 6px 14px;
+  font-size: 13px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #1a1200;
+  background: linear-gradient(135deg, #f5c842, #e8a020); border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.5); }
+.scene-label { position: absolute; bottom: 12px; left: 12px; z-index: 9998; padding: 6px 12px; max-width: 410px;
+  font-size: 12px; font-weight: 600; line-height: 1.35; color: #f0f0f0; background: rgba(0, 0, 0, 0.72);
+  border-left: 3px solid #f5c842; border-radius: 3px; }
+.caption { position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%); z-index: 9998;
+  padding: 7px 16px; font-size: 15px; font-weight: 600; white-space: nowrap; color: #fff;
+  background: rgba(0, 0, 0, 0.75); border-bottom: 3px solid #f5c842; border-radius: 4px; }
+
+/* ---------------------------------------------------------------- ImGui window */
+.win { position: absolute; z-index: 10; background: rgba(15, 15, 15, 0.94); border: 1px solid rgba(110, 110, 128, 0.5);
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6); display: flex; flex-direction: column; }
+.win .title { height: 20px; flex: none; display: flex; align-items: center; padding: 0 6px 0 4px; gap: 6px;
+  background: #294a7a; font-size: 13px; }
+.win .title .tri { font-size: 9px; width: 12px; text-align: center; }
+.win .title .name { flex: 1; }
+.win .title .x { width: 14px; text-align: center; font-size: 14px; }
+.wbody { position: relative; flex: 1; overflow: hidden; padding: 8px; }
+.wbody.sb { padding-right: 22px; }
+.grip { position: absolute; right: 0; bottom: 0; width: 0; height: 0; border-style: solid; border-width: 0 0 15px 15px;
+  border-color: transparent transparent rgba(66, 150, 250, 0.2) transparent; }
+.scrollbar { position: absolute; right: 0; top: 0; width: 14px; background: rgba(5, 5, 5, 0.53); }
+.scrollbar .thumb { position: absolute; left: 2px; right: 2px; border-radius: 7px; background: #4f4f4f; }
+
+.win.inactive .title { background: #0a0a0a; } /* TitleBg: a modal has the focus */
+.win.popup { z-index: 30; background: rgba(20, 20, 20, 0.94); }
+.win.popup .wbody { padding: 8px; }
+.win.modal .title { background: #294a7a; }
+.dim { position: absolute; inset: 0; z-index: 25; background: rgba(204, 204, 204, 0.35); }
+
+/* ---------------------------------------------------------------- widgets */
+.row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; white-space: nowrap; min-height: 21px; }
+.line { margin-bottom: 4px; }
+.dis { color: #808080; }
+.wrap { white-space: normal; overflow-wrap: anywhere; margin-bottom: 4px; }
+.nowrap { white-space: nowrap; overflow: hidden; }
+.yellow { color: #ffff66; }
+.red { color: #ff0000; }
+.green { color: #00cc22; }
+.orange { color: #ffb500; }
+.tank { color: #0099ff; }
+.grey { color: #b3b3b3; }
+.spacing { height: 4px; }
+
+.btn { display: inline-flex; align-items: center; height: 21px; padding: 0 5px; background: rgba(66, 150, 250, 0.4);
+  white-space: nowrap; }
+.btn.small { height: 17px; padding: 0 4px; }
+.btn.hover { background: #4296fa; }
+.btn.off { color: #808080; background: rgba(66, 150, 250, 0.24); }
+.frame { display: inline-flex; align-items: center; height: 21px; padding: 0 5px; background: rgba(41, 74, 122, 0.54);
+  white-space: nowrap; overflow: hidden; }
+.frame.hint { color: #808080; }
+.frame.active { background: rgba(66, 150, 250, 0.4); }
+.frame .caret { display: inline-block; width: 1px; height: 14px; background: #fff; margin-left: 1px; }
+.multi { display: block; height: 150px; padding: 3px 5px; overflow: hidden; position: relative; white-space: pre;
+  background: rgba(41, 74, 122, 0.54); }
+.multi.sb { padding-right: 19px; }
+
+.check, .radio { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.check .box { width: 21px; height: 21px; background: rgba(41, 74, 122, 0.54); position: relative; flex: none; }
+.check.on .box::after { content: ""; position: absolute; left: 6px; top: 3px; width: 6px; height: 11px;
+  border: solid #4296fa; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.check.off-dis { color: #808080; }
+.radio .dot { width: 21px; height: 21px; border-radius: 50%; background: rgba(41, 74, 122, 0.54); position: relative; flex: none; }
+.radio.on .dot::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: #4296fa; }
+
+.tabbar { display: flex; align-items: flex-end; gap: 1px; margin-bottom: 4px; border-bottom: 1px solid #3369ad; height: 22px; }
+.tab { height: 21px; padding: 2px 8px 0; background: rgba(46, 89, 148, 0.86); white-space: nowrap; }
+.tab.sel { background: #3369ad; }
+.tab.trail { margin-left: auto; }
+
+.header { display: flex; align-items: center; gap: 6px; height: 21px; padding: 0 4px; margin-bottom: 4px;
+  background: rgba(66, 150, 250, 0.31); }
+.header .tri { font-size: 9px; width: 12px; text-align: center; }
+.child { position: relative; overflow: hidden; border: 1px solid rgba(110, 110, 128, 0.5); padding: 7px; margin-bottom: 4px; }
+.child.sb { padding-right: 21px; }
+.sel-row { display: flex; gap: 8px; padding: 0 2px; height: 17px; margin-bottom: 4px; white-space: nowrap; }
+.sel-row.sel { background: rgba(66, 150, 250, 0.31); }
+.sel-row.hover { background: rgba(66, 150, 250, 0.8); }
+.sep { height: 1px; background: rgba(110, 110, 128, 0.5); margin: 4px 0; }
+.combo { display: inline-flex; align-items: center; height: 21px; background: rgba(41, 74, 122, 0.54); white-space: nowrap; }
+.combo span:first-child { flex: 1; padding: 0 5px; overflow: hidden; }
+.combo .arr { width: 21px; height: 21px; display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(66, 150, 250, 0.4); font-size: 10px; }
+.slider { display: inline-flex; align-items: center; justify-content: center; position: relative; height: 21px;
+  background: rgba(41, 74, 122, 0.54); }
+.slider .grab { position: absolute; top: 2px; width: 10px; height: 17px; background: #3d85e0; }
+.slider span.v { position: relative; }
+.tooltip { position: absolute; z-index: 40; padding: 6px 8px; background: rgba(20, 20, 20, 0.94);
+  border: 1px solid rgba(110, 110, 128, 0.5); white-space: pre; }
+.tbl td { padding: 0 8px 4px 0; vertical-align: middle; white-space: nowrap; }
+.tbl { border-collapse: collapse; margin-bottom: 4px; }
+
+/* plugin chat lines (Echo and the posted lines), drawn as plain text lines over the backdrop */
+.chatlines { position: absolute; z-index: 5; padding: 8px 10px; background: rgba(0, 0, 0, 0.45); border-radius: 3px;
+  font-size: 13px; line-height: 18px; text-shadow: 0 1px 2px #000; }
+.chatlines div { margin-bottom: 2px; }
+.chatlines .echo { color: #e0e0e0; }
+
+/* cursor (video) */
+.cursor { position: absolute; z-index: 50; width: 0; height: 0; pointer-events: none; }
+.cursor svg { position: absolute; left: -2px; top: -1px; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.8)); }
+.cursor .ring { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%;
+  border: 2px solid #f5c842; opacity: 0; }
