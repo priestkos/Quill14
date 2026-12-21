@@ -1,12 +1,18 @@
 using System.Numerics;
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface;
 using Dalamud.Interface.Colors;
 using Dalamud.Interface.Utility.Raii;
 using Dalamud.Interface.Windowing;
+using KosLib;
 
 namespace Quill14;
 
-public sealed class MainWindow : Window
+/// <summary>
+/// The family look: KosLib's KosMos material window theme (pushed in PreDraw, popped in PostDraw, as the window
+/// background only applies when pushed before Begin), its section headers and Material buttons and switches.
+/// </summary>
+public sealed class MainWindow : Window, IDisposable
 {
     private const int MaxDraftBytes = 8000;
     // Index - 1 is the Channel number, so new channels are appended here in enum order.
@@ -50,6 +56,8 @@ public sealed class MainWindow : Window
     private bool flowSend, openFillPopup;
     private Dictionary<string, string> fills = [];
 
+    private KosTheme.Scope? windowTheme;
+
     public MainWindow(Plugin plugin) : base("Quill###Quill14")
     {
         this.plugin = plugin;
@@ -61,6 +69,22 @@ public sealed class MainWindow : Window
     }
 
     private Configuration Config => plugin.Config;
+
+    public void Dispose() => windowTheme?.Dispose();
+
+    public override void PreDraw()
+    {
+        windowTheme?.Dispose();
+        var frosted = Config.FrostedWindow;
+        AllowBackgroundBlur = !frosted; // the frosted look draws its own blur
+        windowTheme = KosTheme.PushWindow(KosAccent.KosMos, material: true, frosted: frosted);
+    }
+
+    public override void PostDraw()
+    {
+        windowTheme?.Dispose();
+        windowTheme = null;
+    }
 
     public void OpenSettings()
     {
@@ -114,6 +138,7 @@ public sealed class MainWindow : Window
 
     public override void Draw()
     {
+        KosTheme.Frost();
         DrawFillPopup();
         using var bar = ImRaii.TabBar("##tabs");
         if (!bar) return;
@@ -162,19 +187,19 @@ public sealed class MainWindow : Window
         if (!open) return;
 
         var say = Config.SceneSay;
-        if (ImGui.Checkbox("Say", ref say)) { Config.SceneSay = say; plugin.SaveConfig(); }
-        ImGui.SameLine();
+        if (MaterialKos.Switch("Say", ref say)) { Config.SceneSay = say; plugin.SaveConfig(); }
+        SameLineIfFits(SwitchWidth("Emote (/em)"));
         var em = Config.SceneEmote;
-        if (ImGui.Checkbox("Emote (/em)", ref em)) { Config.SceneEmote = em; plugin.SaveConfig(); }
-        ImGui.SameLine();
+        if (MaterialKos.Switch("Emote (/em)", ref em)) { Config.SceneEmote = em; plugin.SaveConfig(); }
+        SameLineIfFits(SwitchWidth("Party"));
         var party = Config.SceneParty;
-        if (ImGui.Checkbox("Party", ref party)) { Config.SceneParty = party; plugin.SaveConfig(); }
-        ImGui.SameLine();
+        if (MaterialKos.Switch("Party", ref party)) { Config.SceneParty = party; plugin.SaveConfig(); }
+        SameLineIfFits(SwitchWidth("/wave etc."));
         var std = Config.SceneStandardEmotes;
-        if (ImGui.Checkbox("/wave etc.", ref std)) { Config.SceneStandardEmotes = std; plugin.SaveConfig(); }
+        if (MaterialKos.Switch("/wave etc.", ref std)) { Config.SceneStandardEmotes = std; plugin.SaveConfig(); }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Standard emotes such as /wave and /bow. Off by default: a busy venue fills the list with them.");
-        ImGui.SameLine();
-        if (ImGui.SmallButton("Clear")) plugin.Scene.Clear();
+        SameLineIfFits(ButtonWidth("Clear", FontAwesomeIcon.Eraser));
+        if (MaterialKos.Button("Clear", MaterialButton.Text, FontAwesomeIcon.Eraser)) plugin.Scene.Clear();
 
         var scene = plugin.Scene;
         using (var child = ImRaii.Child("##scenelines", new Vector2(-1, Config.SceneFeedHeight), true))
@@ -197,7 +222,7 @@ public sealed class MainWindow : Window
                         ImGui.TextWrapped(line.Display);
                 }
 
-                if (!any) ImGui.TextDisabled("Nothing yet. Say, /em and Party lines appear here while Quill is loaded (not saved).");
+                if (!any) Kos.EmptyState("Nothing yet. Say, /em and Party lines appear here while Quill is loaded (not saved).");
 
                 // Follow new lines only when already at the bottom, so reading back up is not yanked down.
                 if (scene.Version != sceneSeen)
@@ -255,8 +280,8 @@ public sealed class MainWindow : Window
             ImGui.SetNextItemWidth(260);
             if (ImGui.InputTextWithHint("##target", "Forename Surname@World", ref target, 64)) d.TellTarget = target;
             if (ImGui.IsItemDeactivatedAfterEdit()) plugin.SaveConfig();
-            ImGui.SameLine();
-            if (ImGui.Button("From target") && plugin.TargetAsTell() is { } t) { d.TellTarget = t; plugin.SaveConfig(); }
+            SameLineIfFits(ButtonWidth("From target", FontAwesomeIcon.Crosshairs));
+            if (MaterialKos.Button("From target", MaterialButton.Tonal, FontAwesomeIcon.Crosshairs) && plugin.TargetAsTell() is { } t) { d.TellTarget = t; plugin.SaveConfig(); }
             ImGui.SameLine();
             if (Channels.IsValidTarget(d.TellTarget)) ImGui.TextColored(ImGuiColors.HealerGreen, "ok");
             else ImGui.TextColored(ImGuiColors.DalamudRed, "needs Forename Surname@World");
@@ -301,28 +326,31 @@ public sealed class MainWindow : Window
         {
             if (!m.IsUsable) continue;
             i++;
-            if (ImGui.Button($"{m.Open}{m.Name}{m.Close}##mk{i}")) WrapSelection(d, m);
+            var label = $"{m.Open}{m.Name}{m.Close}##mk{i}";
+            if (i > 0) SameLineIfFits(ButtonWidth(label));
+            if (MaterialKos.Button(label, MaterialButton.Tonal)) WrapSelection(d, m);
             if (ImGui.IsItemHovered())
                 ImGui.SetTooltip($"Wrap the selection, or the text you just typed, in {m.Open}…{m.Close}{(i < 9 ? $" (Ctrl+{i + 1} while typing)" : "")}.");
-            ImGui.SameLine();
         }
 
         var wrap = d.WrapOoc;
         var ooc = MarkerPair.OocOf(Config.Markers);
-        if (ImGui.Checkbox($"Whole post OOC {ooc.Open}…{ooc.Close}", ref wrap)) { d.WrapOoc = wrap; plugin.SaveConfig(); }
+        var wrapLabel = $"Whole post OOC {ooc.Open}…{ooc.Close}";
+        if (i >= 0) SameLineIfFits(SwitchWidth(wrapLabel));
+        if (MaterialKos.Switch(wrapLabel, ref wrap)) { d.WrapOoc = wrap; plugin.SaveConfig(); }
 
-        ImGui.SameLine();
+        SameLineIfFits(ButtonWidth("Plain quotes", FontAwesomeIcon.QuoteRight));
         using (ImRaii.Disabled(!SmartQuotes.Has(d.Text)))
         {
-            if (ImGui.SmallButton("Plain quotes")) ApplyEdit(d, SmartQuotes.Normalize(d.Text));
+            if (MaterialKos.Button("Plain quotes", MaterialButton.Text, FontAwesomeIcon.QuoteRight)) ApplyEdit(d, SmartQuotes.Normalize(d.Text));
         }
 
         if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
             ImGui.SetTooltip("Turn “ ” ‘ ’ — … in this draft into \" ' -- ... (Undo puts them back).");
-        ImGui.SameLine();
+        SameLineIfFits(ButtonWidth("Undo", FontAwesomeIcon.Undo));
         using (ImRaii.Disabled(!UndoFor(d).CanUndo(d.Text)))
         {
-            if (ImGui.SmallButton("Undo") && UndoFor(d).Undo(d.Text) is { } before)
+            if (MaterialKos.Button("Undo", MaterialButton.Text, FontAwesomeIcon.Undo) && UndoFor(d).Undo(d.Text) is { } before)
             {
                 d.Text = before;
                 selText = null;
@@ -520,29 +548,26 @@ public sealed class MainWindow : Window
             ImGui.TextUnformatted(SendPanel.BusyStatus(box, plugin.Timeline));
             if (box.WaitingForPress)
             {
-                ImGui.SameLine();
-                if (ImGui.Button($"Send next ({box.Next + 1}/{box.Count})")) plugin.ReleaseNext();
-                ImGui.SameLine();
-                if (ImGui.Button("Send rest")) plugin.ReleaseAll();
+                var next = $"Send next ({box.Next + 1}/{box.Count})";
+                SameLineIfFits(ButtonWidth(next, FontAwesomeIcon.StepForward));
+                if (MaterialKos.Button(next, MaterialButton.Filled, FontAwesomeIcon.StepForward)) plugin.ReleaseNext();
+                SameLineIfFits(ButtonWidth("Send rest", FontAwesomeIcon.FastForward));
+                if (MaterialKos.Button("Send rest", MaterialButton.Tonal, FontAwesomeIcon.FastForward)) plugin.ReleaseAll();
             }
 
-            ImGui.SameLine();
-            if (ImGui.Button("Stop")) plugin.Stop();
+            SameLineIfFits(ButtonWidth("Stop", FontAwesomeIcon.Stop));
+            if (MaterialKos.Button("Stop", MaterialButton.Tonal, FontAwesomeIcon.Stop)) plugin.Stop();
         }
         else if (parts.SendButton && split is not null && prefix is not null)
         {
             // Q14-4: a template named your last tell partner, but this draft now goes to someone else. Warn only.
             if (plugin.TellNames.Warning(d, plugin.LastTellSender) is { } nameWarning)
-            {
-                ImGui.PushStyleColor(ImGuiCol.Text, ImGuiColors.DalamudYellow);
-                ImGui.TextWrapped(nameWarning);
-                ImGui.PopStyleColor();
-            }
+                Kos.Callout(nameWarning, ImGuiColors.DalamudYellow);
 
             var blocked = split.Chunks.Count == 0 || split.Problems.Count > 0 || !plugin.LoggedIn;
             using (ImRaii.Disabled(blocked))
             {
-                if (ImGui.Button($"Send {split.Chunks.Count} → {prefix}")) Send(d);
+                if (MaterialKos.Button($"Send {split.Chunks.Count} → {prefix}", MaterialButton.Filled, FontAwesomeIcon.PaperPlane)) Send(d);
             }
 
             if (ImGui.IsItemHovered(ImGuiHoveredFlags.AllowWhenDisabled))
@@ -551,12 +576,12 @@ public sealed class MainWindow : Window
 
         if (parts.DraftExtras)
         {
-            ImGui.SameLine();
+            SameLineIfFits(SwitchWidth("Step mode"));
             var step = Config.StepMode;
-            if (ImGui.Checkbox("Step mode", ref step)) { Config.StepMode = step; plugin.SaveConfig(); }
+            if (MaterialKos.Switch("Step mode", ref step)) { Config.StepMode = step; plugin.SaveConfig(); }
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("Send one chunk per press (Send next, or /quill next from a macro).");
-            ImGui.SameLine();
-            if (ImGui.Button("Save as template"))
+            SameLineIfFits(ButtonWidth("Save as template", FontAwesomeIcon.Save));
+            if (MaterialKos.Button("Save as template", MaterialButton.Tonal, FontAwesomeIcon.Save))
             {
                 selected = new Template { Name = TemplateName(d.Text), Body = d.Text };
                 Config.Templates.Add(selected);
@@ -568,18 +593,19 @@ public sealed class MainWindow : Window
         if (plugin.LastError is { } err) ImGui.TextColored(ImGuiColors.DalamudRed, err);
         if (!parts.DraftExtras) return; // no valid prefix: no quick OOC line or draft buttons for this draft
 
-        ImGui.SetNextItemWidth(-90);
+        // leave room for the Send OOC button at its real (MaterialKos) width
+        ImGui.SetNextItemWidth(-(ButtonWidth("Send OOC", FontAwesomeIcon.PaperPlane) + ImGui.GetStyle().ItemSpacing.X));
         var send = ImGui.InputTextWithHint("##ooc", "Quick OOC line (Enter sends)", ref oocLine, 400, ImGuiInputTextFlags.EnterReturnsTrue);
         ImGui.SameLine();
-        send |= ImGui.Button("Send OOC");
+        send |= MaterialKos.Button("Send OOC", MaterialButton.Tonal, FontAwesomeIcon.PaperPlane);
         if (send && oocLine.Trim().Length > 0 && plugin.Post(oocLine, d.Channel, d.TellTarget, true)) oocLine = "";
 
-        if (ImGui.SmallButton("Clear draft") && ImGui.GetIO().KeyCtrl) { d.Text = ""; plugin.SaveConfig(); }
+        if (MaterialKos.Button("Clear draft", MaterialButton.Text, FontAwesomeIcon.Eraser) && ImGui.GetIO().KeyCtrl) { d.Text = ""; plugin.SaveConfig(); }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Ctrl+click.");
         if (Config.Drafts.Count > 1)
         {
-            ImGui.SameLine();
-            if (ImGui.SmallButton("Close draft") && ImGui.GetIO().KeyCtrl)
+            SameLineIfFits(ButtonWidth("Close draft", FontAwesomeIcon.Times));
+            if (MaterialKos.Button("Close draft", MaterialButton.Text, FontAwesomeIcon.Times) && ImGui.GetIO().KeyCtrl)
             {
                 Config.Drafts.Remove(d);
                 undos.Remove(d);
@@ -656,10 +682,11 @@ public sealed class MainWindow : Window
 
     private void DrawTemplates()
     {
-        ImGui.SetNextItemWidth(-120);
+        // leave room for the New template button at its real (MaterialKos) width
+        ImGui.SetNextItemWidth(-(ButtonWidth("New template", FontAwesomeIcon.Plus) + ImGui.GetStyle().ItemSpacing.X));
         ImGui.InputTextWithHint("##search", "Search name, tags or text", ref search, 64);
         ImGui.SameLine();
-        if (ImGui.Button("New template"))
+        if (MaterialKos.Button("New template", MaterialButton.Tonal, FontAwesomeIcon.Plus))
         {
             selected = new Template { Name = "New template" };
             Config.Templates.Add(selected);
@@ -686,7 +713,7 @@ public sealed class MainWindow : Window
                     ImGui.TextDisabled(t.Tags);
                 }
 
-                if (list.Count == 0) ImGui.TextDisabled("No templates match.");
+                if (list.Count == 0) Kos.EmptyState("No templates match.");
             }
         }
 
@@ -719,21 +746,21 @@ public sealed class MainWindow : Window
         var ch = t.Channel is { } c ? (int)c + 1 : 0;
         ImGui.SetNextItemWidth(180);
         if (ImGui.Combo("Channel", ref ch, TemplateChannels)) { t.Channel = ch == 0 ? null : (Channel)(ch - 1); plugin.SaveConfig(); }
-        ImGui.SameLine();
+        SameLineIfFits(SwitchWidth("Pinned"));
         var pinned = t.Pinned;
-        if (ImGui.Checkbox("Pinned", ref pinned)) { t.Pinned = pinned; plugin.SaveConfig(); }
-        ImGui.SameLine();
+        if (MaterialKos.Switch("Pinned", ref pinned)) { t.Pinned = pinned; plugin.SaveConfig(); }
+        SameLineIfFits(SwitchWidth("This character only"));
         var mine = t.CharacterId != 0;
         using (ImRaii.Disabled(plugin.MyContentId == 0 && !mine))
         {
-            if (ImGui.Checkbox("This character only", ref mine)) { t.CharacterId = mine ? plugin.MyContentId : 0; plugin.SaveConfig(); }
+            if (MaterialKos.Switch("This character only", ref mine)) { t.CharacterId = mine ? plugin.MyContentId : 0; plugin.SaveConfig(); }
         }
 
-        if (ImGui.Button("Insert")) BeginTemplate(t, send: false);
-        ImGui.SameLine();
-        using (ImRaii.Disabled(plugin.Busy || !plugin.LoggedIn)) { if (ImGui.Button("Send")) BeginTemplate(t, send: true); }
-        ImGui.SameLine();
-        if (ImGui.Button("Duplicate"))
+        if (MaterialKos.Button("Insert", MaterialButton.Filled, FontAwesomeIcon.Pen)) BeginTemplate(t, send: false);
+        SameLineIfFits(ButtonWidth("Send", FontAwesomeIcon.PaperPlane));
+        using (ImRaii.Disabled(plugin.Busy || !plugin.LoggedIn)) { if (MaterialKos.Button("Send", MaterialButton.Tonal, FontAwesomeIcon.PaperPlane)) BeginTemplate(t, send: true); }
+        SameLineIfFits(ButtonWidth("Duplicate", FontAwesomeIcon.Copy));
+        if (MaterialKos.Button("Duplicate", MaterialButton.Tonal, FontAwesomeIcon.Copy))
         {
             var copy = t.Copy();
             copy.Name += " (copy)";
@@ -743,8 +770,8 @@ public sealed class MainWindow : Window
             plugin.SaveConfig();
         }
 
-        ImGui.SameLine();
-        if (ImGui.Button("Delete") && ImGui.GetIO().KeyCtrl)
+        SameLineIfFits(ButtonWidth("Delete", FontAwesomeIcon.Trash));
+        if (MaterialKos.Button("Delete", MaterialButton.Text, FontAwesomeIcon.Trash) && ImGui.GetIO().KeyCtrl)
         {
             Config.Templates.Remove(t);
             selected = null;
@@ -771,17 +798,17 @@ public sealed class MainWindow : Window
             if (ImGui.InputText(key, ref v, 200)) fills[key] = v;
         }
 
-        if (ImGui.Button(flowSend ? "Send" : "Insert")) { CompleteTemplate(); ImGui.CloseCurrentPopup(); }
+        if (MaterialKos.Button(flowSend ? "Send" : "Insert", MaterialButton.Filled, flowSend ? FontAwesomeIcon.PaperPlane : FontAwesomeIcon.Pen)) { CompleteTemplate(); ImGui.CloseCurrentPopup(); }
         ImGui.SameLine();
-        if (ImGui.Button("Cancel")) { flowTemplate = null; ImGui.CloseCurrentPopup(); }
+        if (MaterialKos.Button("Cancel", MaterialButton.Text)) { flowTemplate = null; ImGui.CloseCurrentPopup(); }
     }
 
     // ---------------- History ----------------
 
     private void DrawHistory()
     {
-        if (Config.History.Count == 0) { ImGui.TextDisabled("Nothing sent yet."); return; }
-        if (ImGui.SmallButton("Clear history") && ImGui.GetIO().KeyCtrl) { Config.History.Clear(); plugin.SaveConfig(); return; }
+        if (Config.History.Count == 0) { Kos.EmptyState("Nothing sent yet."); return; }
+        if (MaterialKos.Button("Clear history", MaterialButton.Text, FontAwesomeIcon.Trash) && ImGui.GetIO().KeyCtrl) { Config.History.Clear(); plugin.SaveConfig(); return; }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Ctrl+click.");
 
         for (var i = 0; i < Config.History.Count; i++)
@@ -831,8 +858,8 @@ public sealed class MainWindow : Window
         var own = cid != 0 && mine?.Continuation is not null;
         if (cid != 0)
         {
-            ImGui.SameLine();
-            if (ImGui.Checkbox("This character only##contown", ref own))
+            SameLineIfFits(SwitchWidth("This character only##contown"));
+            if (MaterialKos.Switch("This character only##contown", ref own))
             {
                 PerCharacter(cid).Continuation = own ? Config.Continuation : null;
                 plugin.SaveConfig();
@@ -869,7 +896,7 @@ public sealed class MainWindow : Window
         if (cid != 0)
         {
             var oocDefault = mine?.WrapOoc ?? false;
-            if (ImGui.Checkbox("New drafts on this character start as whole post OOC", ref oocDefault))
+            if (MaterialKos.Switch("New drafts on this character start as whole post OOC", ref oocDefault))
             {
                 PerCharacter(cid).WrapOoc = oocDefault;
                 plugin.SaveConfig();
@@ -922,9 +949,9 @@ public sealed class MainWindow : Window
             }
         }
 
-        if (ImGui.SmallButton("Add marker")) { Config.Markers.Add(new MarkerPair("Thought", "~", "~")); plugin.SaveConfig(); }
-        ImGui.SameLine();
-        if (ImGui.SmallButton("Reset markers") && ImGui.GetIO().KeyCtrl) { Config.Markers = MarkerPair.Defaults(); plugin.SaveConfig(); }
+        if (MaterialKos.Button("Add marker", MaterialButton.Tonal, FontAwesomeIcon.Plus)) { Config.Markers.Add(new MarkerPair("Thought", "~", "~")); plugin.SaveConfig(); }
+        SameLineIfFits(ButtonWidth("Reset markers", FontAwesomeIcon.Undo));
+        if (MaterialKos.Button("Reset markers", MaterialButton.Text, FontAwesomeIcon.Undo) && ImGui.GetIO().KeyCtrl) { Config.Markers = MarkerPair.Defaults(); plugin.SaveConfig(); }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("Ctrl+click: back to Action, Dialogue, OOC.");
 
         ImGui.Spacing();
@@ -935,7 +962,7 @@ public sealed class MainWindow : Window
         if (ImGui.IsItemDeactivatedAfterEdit()) plugin.SaveConfig();
         ImGui.TextDisabled("Plus up to 1 s of random jitter. Never below 2 s.");
         var echo = Config.StepEcho;
-        if (ImGui.Checkbox("Echo step-mode progress", ref echo)) { Config.StepEcho = echo; plugin.SaveConfig(); }
+        if (MaterialKos.Switch("Echo step-mode progress", ref echo)) { Config.StepEcho = echo; plugin.SaveConfig(); }
         if (ImGui.IsItemHovered()) ImGui.SetTooltip("In step mode, print \"Posted 2 of 4\" in your own Echo chat after each chunk (only you see it).");
 
         ImGui.Spacing();
@@ -951,7 +978,7 @@ public sealed class MainWindow : Window
 
         ImGui.Spacing();
         var sc = Config.SpellCheck;
-        if (ImGui.Checkbox("Spell check (English)", ref sc)) { Config.SpellCheck = sc; plugin.SaveConfig(); }
+        if (MaterialKos.Switch("Spell check (English)", ref sc)) { Config.SpellCheck = sc; plugin.SaveConfig(); }
         if (Config.UserWords.Count > 0)
         {
             ImGui.TextDisabled($"Your dictionary ({Config.UserWords.Count}) — click a word to remove it:");
@@ -961,6 +988,11 @@ public sealed class MainWindow : Window
                 if (ImGui.SmallButton($"{w}##uw")) { Config.UserWords.Remove(w); spellCache = ("\u0000", [], []); plugin.SaveConfig(); }
             }
         }
+
+        ImGui.Spacing();
+        var frosted = Config.FrostedWindow;
+        if (MaterialKos.Switch("Frosted window", ref frosted)) { Config.FrostedWindow = frosted; plugin.SaveConfig(); }
+        Kos.HelpMarker("The game shows through the window, blurred.");
     }
 
     private CharacterDefaults PerCharacter(ulong id)
@@ -993,17 +1025,51 @@ public sealed class MainWindow : Window
             "Lets you pause mid-post when someone interrupts the scene.");
         Section("Templates", "{me} {target} {tell} (and …first); {tell} and {tellname} give the name without the world (a yellow line warns if the draft then goes to someone else), {?word} asks you, {a|b|c} picks one and avoids last time's pick. Search ranks pinned, then name matches, then recently and often used.",
             "Reused lines stop reading canned, and the ones you use most float up.");
-        Section("Spell check", "English word list (dwyl/english-words, public domain), one-edit suggestions, your own dictionary. Capitalised words mid-sentence are taken as names and skipped; Japanese is not checked.",
+        Section("Spell check", "English word list, one-edit suggestions, your own dictionary. Capitalised words mid-sentence are taken as names and skipped; Japanese is not checked.",
             "Basic by design: it catches typos, not grammar.");
         ImGui.TextDisabled("/quill · /quill <template> · /quill send <template> · /quill ooc <text> · /quill next · /quill stop · /quill probe");
     }
 
     private static void Section(string title, string what, string why)
     {
-        ImGui.Spacing();
-        ImGui.TextUnformatted(title);
-        ImGui.Separator();
+        Kos.Section(title);
         ImGui.TextWrapped(what);
         ImGui.TextWrapped($"Why: {why}");
+    }
+
+    // ---------------- Widths for the family look ----------------
+
+    /// <summary>The width <see cref="MaterialKos.Button"/> takes (KosLib: 0.6 x frame height each side, icon + 0.25 x
+    /// frame height gap).</summary>
+    private static float ButtonWidth(string label, FontAwesomeIcon icon = FontAwesomeIcon.None)
+    {
+        var h = ImGui.GetFrameHeight();
+        var text = ImGui.CalcTextSize(label.Split("##")[0]).X;
+        var lead = 0f;
+        if (icon != FontAwesomeIcon.None)
+        {
+            using (ImRaii.PushFont(UiBuilder.IconFont))
+                lead = ImGui.CalcTextSize(icon.ToIconString()).X;
+            lead += MathF.Round(h * 0.25f);
+        }
+
+        return lead + text + 2 * MathF.Round(h * 0.6f);
+    }
+
+    /// <summary>The width <see cref="MaterialKos.Switch"/> takes (KosLib: a 1.625 x frame height track, then the label).</summary>
+    private static float SwitchWidth(string label)
+    {
+        var shown = label.Split("##")[0];
+        var track = MathF.Round(ImGui.GetFrameHeight() * 1.625f);
+        return shown.Length == 0 ? track : track + ImGui.GetStyle().ItemInnerSpacing.X + ImGui.CalcTextSize(shown).X;
+    }
+
+    /// <summary>SameLine when an item <paramref name="width"/> wide still fits on the current row; otherwise the next
+    /// item starts a new row (so a button chain wraps instead of clipping in a narrow window).</summary>
+    private static void SameLineIfFits(float width)
+    {
+        ImGui.SameLine();
+        if (ImGui.GetContentRegionAvail().X < width)
+            ImGui.NewLine(); // undoes the SameLine
     }
 }

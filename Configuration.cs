@@ -51,6 +51,9 @@ public sealed class Configuration : IPluginConfiguration
     public bool SceneStandardEmotes { get; set; }
     public int SceneFeedHeight { get; set; } = 150;
 
+    /// <summary>Frosted window: the game shows through the window, blurred. Off by default.</summary>
+    public bool FrostedWindow { get; set; }
+
     /// <summary>Pulls hand-edited values back inside what the UI offers.</summary>
     public void Normalize()
     {

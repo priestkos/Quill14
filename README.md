@@ -101,6 +101,7 @@ this plugin tries to register the command again every second for up to 30 s, and
 - **Pacing** — *Seconds between chunks* (2–10 s) and *Echo step-mode progress*.
 - **RP name for this character** — used for `{me}` instead of the character name.
 - **Spell check (English)** — on or off, and the words you added to your own dictionary.
+- **Frosted window** — the game shows through the window, blurred (off by default).
 
 ## Build
 
@@ -152,4 +153,5 @@ SettingsJson.cs      settings JSON and the type allowlist (compiled by the tests
 Logic/               splitter, outbox and send flow, channels, templates, scene list, spell check
 Data/words.txt.gz    the English word list
 Quill14.Tests/       xUnit suite
+KosLib/              family look (submodule)
 ```

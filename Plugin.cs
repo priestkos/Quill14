@@ -133,6 +133,7 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.UiBuilder.OpenMainUi -= ToggleMain;
         pluginInterface.UiBuilder.Draw -= windowSystem.Draw;
         windowSystem.RemoveAllWindows();
+        window.Dispose(); // its KosLib theme scope, should a frame have ended between PreDraw and PostDraw
     }
 
     public void ToggleMain() => window.Toggle();
