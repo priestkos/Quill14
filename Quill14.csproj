@@ -1,0 +1,34 @@
+<Project Sdk="Dalamud.NET.Sdk/15.0.0">
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <Description>Roleplay posts to Say, Emote (/em), Party, Tell or Reply: smart splitting at sentence and markup boundaries, marker buttons, templates with fill-ins, and paced sending with step mode and a per-chunk timeline with resend. A Scene chat list at the top of Write shows Say, /em and Party lines together (session only, cleared on logout). Recent-tells picker, Reply lock, undo, plain quotes and a basic spell check. Sends only what you post, only when you press Send. /quill opens the window.</Description>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="Quill14.Tests/**" />
+    <None Remove="Quill14.Tests/**" />
+    <Content Include="Data\words.txt.gz">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Visible>false</Visible>
+    </Content>
+    <!-- Dalamud shows a dev plugin's icon from images/icon.png beside the DLL -->
+    <Content Include="images\icon.png" Link="images\icon.png">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+      <Visible>false</Visible>
+    </Content>
+  </ItemGroup>
+  <PropertyGroup>
+    <Author>PriestKos</Author>
+    <Authors>PriestKos</Authors>
+    <Name>Quill14</Name>
+    <Punchline>Roleplay posts: smart splitting, markup, templates and paced sending to Say, Emote, Party, Tell or Reply.</Punchline>
+    <RepoUrl>https://github.com/priestkos/Quill14</RepoUrl>
+    <IconUrl>https://raw.githubusercontent.com/priestkos/Quill14/main/images/icon.png</IconUrl>
+    <Tags>roleplay;rp;chat;writing;utility</Tags>
+  </PropertyGroup>
+</Project>
