@@ -1,4 +1,4 @@
-// Quill14 mock-up builder: the "Quill###Quill14" window (MainWindow.cs) drawn as a stock ImGui window, and the
+// Quill14 mock-up builder: the "Quill###Quill14" window (MainWindow.cs) drawn in the family look (kos.js), and the
 // sample data every scene and the walkthrough share. Sample numbers come from the plugin's own logic
 // (Logic/Splitter.cs, Templates.cs, SpellCheck.cs) run on this data; they are not typed by eye.
 (function () {
@@ -72,11 +72,30 @@
   ];
 
   // ------------------------------------------------------------------------------------------------ widgets
-  const btn = (label, o = {}) => `<span class="btn${o.small ? " small" : ""}${o.off ? " off" : ""}${o.hover ? " hover" : ""}"${o.id ? ` id="${o.id}"` : ""}>${esc(label)}</span>`;
-  const check = (on, label, o = {}) => `<span class="check${on ? " on" : ""}"${o.id ? ` id="${o.id}"` : ""}><span class="box"></span><span${o.off ? ' class="dis"' : ""}>${esc(label)}</span></span>`;
+  // MaterialKos.Button(label, kind, FontAwesomeIcon) as MainWindow.cs draws each one; labels not listed are still
+  // ImGui.SmallButton (the per-row buttons: Copy, Resend N, spelling words, presets, Remove).
+  const KIND = (label) => {
+    const fixed = { "Clear": ["text", "Eraser"], "From target": ["tonal", "Crosshairs"], "Plain quotes": ["text", "QuoteRight"],
+      "Undo": ["text", "Undo"], "Send rest": ["tonal", "FastForward"], "Stop": ["tonal", "Stop"], "Save as template": ["tonal", "Save"],
+      "Send OOC": ["tonal", "PaperPlane"], "Clear draft": ["text", "Eraser"], "Close draft": ["text", "Times"],
+      "New template": ["tonal", "Plus"], "Insert": ["filled", "Pen"], "Duplicate": ["tonal", "Copy"], "Delete": ["text", "Trash"],
+      "Cancel": ["text", null], "Clear history": ["text", "Trash"], "Add marker": ["tonal", "Plus"], "Reset markers": ["text", "Undo"] };
+    if (fixed[label]) return fixed[label];
+    if (/^Send next \(/.test(label)) return ["filled", "StepForward"];
+    if (/^Send \d+ \u2192 /.test(label)) return ["filled", "PaperPlane"];
+    if (["*Action*", "\"Dialogue\"", "(OOC)"].includes(label)) return ["tonal", null]; // DrawMarkerButtons
+    return null;
+  };
+  const btn = (label, o = {}) => {
+    const k = o.kind ? [o.kind, o.icon] : (o.small && !["Clear", "Plain quotes", "Undo", "Clear draft", "Close draft", "Clear history", "Add marker", "Reset markers"].includes(label) ? null : KIND(label));
+    if (k) return window.KOS.btn(label, k[0], k[1], { id: o.id, off: o.off, state: o.hover ? "hover" : undefined });
+    return `<span class="btn${o.small ? " small" : ""}${o.off ? " off" : ""}${o.hover ? " hover" : ""}"${o.id ? ` id="${o.id}"` : ""}>${esc(label)}</span>`;
+  };
+  // MaterialKos.Switch(label, ref on)
+  const check = (on, label, o = {}) => window.KOS.sw(label, on, { id: o.id, off: o.off });
   const radio = (on, label, o = {}) => `<span class="radio${on ? " on" : ""}"${o.id ? ` id="${o.id}"` : ""}><span class="dot"></span><span>${esc(label)}</span></span>`;
   const field = (text, width, o = {}) =>
-    `<span class="frame${o.hint ? " hint" : ""}${o.active ? " active" : ""}"${o.id ? ` id="${o.id}"` : ""} style="${width ? `width:${width}px` : "flex:1"}">${esc(text)}${o.caret ? '<span class="caret"></span>' : ""}</span>`;
+    `<span class="frame${o.hint ? " hint" : ""}${o.active ? " active" : ""}"${o.id ? ` id="${o.id}"` : ""} style="${width ? `width:${width}px` : "flex:1;min-width:0"}">${esc(text)}${o.caret ? '<span class="caret"></span>' : ""}</span>`;
   const tabbar = (names, sel, o = {}) =>
     `<div class="tabbar">${names.map((n, i) => `<span class="tab${i === sel ? " sel" : ""}" id="${o.idPrefix || "tab"}-${i}">${esc(n)}</span>`).join("")}${o.trailing ? `<span class="tab trail">${esc(o.trailing)}</span>` : ""}</div>`;
   const combo = (label, width, o = {}) => `<span class="combo"${o.id ? ` id="${o.id}"` : ""} style="width:${width}px"><span>${esc(label)}</span><span class="arr">&#x25BC;</span></span>`;
@@ -159,7 +178,7 @@
     h += `<div class="multi" style="height:110px">${esc(t.body)}</div><div style="height:4px"></div>`;
     h += `<div class="line dis nowrap">{me} {mefirst} {target} {targetfirst} {tell} {tellfirst} {tellname} \u00b7 {?fill-in} asks \u00b7 {a|b|c} picks one</div>`;
     h += `<div class="row">${combo("Draft's channel", 180)}<span>Channel</span>${check(!!t.pinned, "Pinned")}${check(false, "This character only")}</div>`;
-    h += `<div class="row">${btn("Insert")}${btn("Send")}${btn("Duplicate")}${btn("Delete")}</div>`;
+    h += `<div class="row">${btn("Insert")}${btn("Send", { kind: "tonal", icon: "PaperPlane" })}${btn("Duplicate")}${btn("Delete")}</div>`;
     h += `<div class="line dis">Used ${t.uses} time(s). Macro: /quill ${esc(t.name)}&nbsp; \u00b7 &nbsp;/quill send ${esc(t.name)}</div>`;
     return h;
   }
@@ -170,7 +189,7 @@
       `<div class="title"><span class="name">Fill in</span></div><div class="wbody">` +
       `<div class="line">${esc(o.name)}</div>` +
       o.fields.map(([k, v]) => `<div class="row">${field(v, 260, { active: true, caret: true, id: "fill-" + k })}<span>${esc(k)}</span></div>`).join("") +
-      `<div class="row" style="margin-bottom:0">${btn(o.send ? "Send" : "Insert", { id: "fill-ok" })}${btn("Cancel")}</div></div></div>`;
+      `<div class="row" style="margin-bottom:0">${btn(o.send ? "Send" : "Insert", { id: "fill-ok", kind: "filled", icon: o.send ? "PaperPlane" : "Pen" })}${btn("Cancel")}</div></div></div>`;
   }
 
   // ------------------------------------------------------------------------------------------------ History tab
@@ -207,6 +226,7 @@
     h += `<div class="line dis">Used for {me} / {mefirst}. Empty = your character name.</div><div class="spacing"></div>`;
     h += `<div class="row">${check(true, "Spell check (English)")}</div>`;
     h += `<div class="row"><span class="dis">Your dictionary (2) \u2014 click a word to remove it:</span>${btn("stormwatch", { small: true })}${btn("wolbrook", { small: true })}</div>`;
+    h += `<div class="spacing"></div><div class="row">${check(false, "Frosted window")}<span class="dis">(?)</span></div>`; // Spacing, Switch, HelpMarker
     return h;
   }
 
@@ -226,11 +246,12 @@
       "Lets you pause mid-post when someone interrupts the scene."],
     ["Templates", "{me} {target} {tell} (and \u2026first); {tell} and {tellname} give the name without the world (a yellow line warns if the draft then goes to someone else), {?word} asks you, {a|b|c} picks one and avoids last time's pick. Search ranks pinned, then name matches, then recently and often used.",
       "Reused lines stop reading canned, and the ones you use most float up."],
-    ["Spell check", "English word list (dwyl/english-words, public domain), one-edit suggestions, your own dictionary. Capitalised words mid-sentence are taken as names and skipped; Japanese is not checked.",
+    ["Spell check", "English word list, one-edit suggestions, your own dictionary. Capitalised words mid-sentence are taken as names and skipped; Japanese is not checked.",
       "Basic by design: it catches typos, not grammar."],
   ];
   function helpTab() {
-    return HELP.map(([t, what, why]) => `<div class="spacing"></div><div class="line">${esc(t)}</div><div class="sep"></div><div class="wrap">${esc(what)}</div><div class="wrap">Why: ${esc(why)}</div>`).join("") +
+    // MainWindow.Section: Kos.Section(title), then the two wrapped lines
+    return HELP.map(([t, what, why]) => `${window.KOS.section(t)}<div class="wrap">${esc(what)}</div><div class="wrap">Why: ${esc(why)}</div>`).join("") +
       `<div class="line dis nowrap">/quill \u00b7 /quill &lt;template&gt; \u00b7 /quill send &lt;template&gt; \u00b7 /quill ooc &lt;text&gt; \u00b7 /quill next \u00b7 /quill stop \u00b7 /quill probe</div>`;
   }
 

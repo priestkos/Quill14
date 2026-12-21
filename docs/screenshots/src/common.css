@@ -1,5 +1,6 @@
-/* Quill14 mock-up chrome: 1280x720 canvas, illustrated backdrop, and a stock Dear ImGui / Dalamud dark window.
-   MainWindow.cs pushes no window colours or styles (only text colours), so these are ImGui's default dark colours. */
+/* Quill14 mock-up chrome: 1280x720 canvas, illustrated backdrop, and the window in the family look: MainWindow.cs
+   pushes KosTheme.PushWindow(KosAccent.KosMos, material: true) in PreDraw (frosted off by default), so these are
+   KosLib's MaterialKos roles for KosMos (dark). MaterialKos buttons and switches come from kos.css. */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 html, body { width: 1280px; height: 720px; overflow: hidden; }
 body {
@@ -7,7 +8,7 @@ body {
   font-family: "Noto Sans", "Segoe UI", system-ui, sans-serif;
   font-size: 13px;
   line-height: 17px;
-  color: #ffffff;
+  color: #dde2f1;
   background: #0b0f17;
 }
 
@@ -45,30 +46,30 @@ body {
   background: rgba(0, 0, 0, 0.75); border-bottom: 3px solid #f5c842; border-radius: 4px; }
 
 /* ---------------------------------------------------------------- ImGui window */
-.win { position: absolute; z-index: 10; background: rgba(15, 15, 15, 0.94); border: 1px solid rgba(110, 110, 128, 0.5);
+.win { position: absolute; z-index: 10; background: rgba(14, 19, 30, 0.95); border: 1px solid #3f4759; border-radius: 12px;
   box-shadow: 0 10px 34px rgba(0, 0, 0, 0.6); display: flex; flex-direction: column; }
-.win .title { height: 20px; flex: none; display: flex; align-items: center; padding: 0 6px 0 4px; gap: 6px;
-  background: #294a7a; font-size: 13px; }
+.win .title { height: 25px; flex: none; display: flex; align-items: center; padding: 0 10px; gap: 8px;
+  background: #252a35; font-size: 13px; border-radius: 11px 11px 0 0; }
 .win .title .tri { font-size: 9px; width: 12px; text-align: center; }
 .win .title .name { flex: 1; }
-.win .title .x { width: 14px; text-align: center; font-size: 14px; }
+.win .title .x { width: 14px; text-align: center; font-size: 13px; color: #bec6dc; }
 .wbody { position: relative; flex: 1; overflow: hidden; padding: 8px; }
 .wbody.sb { padding-right: 22px; }
-.grip { position: absolute; right: 0; bottom: 0; width: 0; height: 0; border-style: solid; border-width: 0 0 15px 15px;
-  border-color: transparent transparent rgba(66, 150, 250, 0.2) transparent; }
-.scrollbar { position: absolute; right: 0; top: 0; width: 14px; background: rgba(5, 5, 5, 0.53); }
-.scrollbar .thumb { position: absolute; left: 2px; right: 2px; border-radius: 7px; background: #4f4f4f; }
+.grip { position: absolute; right: 3px; bottom: 3px; width: 0; height: 0; border-style: solid; border-width: 0 0 12px 12px;
+  border-color: transparent transparent rgba(255, 179, 173, 0.35) transparent; }
+.scrollbar { position: absolute; right: 0; top: 0; width: 14px; background: transparent; } /* ScrollbarBg: clear */
+.scrollbar .thumb { position: absolute; left: 2px; right: 2px; border-radius: 7px; background: rgba(136, 145, 165, 0.5); }
 
-.win.inactive .title { background: #0a0a0a; } /* TitleBg: a modal has the focus */
-.win.popup { z-index: 30; background: rgba(20, 20, 20, 0.94); }
+.win.inactive .title { background: #171c26; } /* TitleBg (SurfaceContainerLow): a modal has the focus */
+.win.popup { z-index: 30; background: rgba(27, 32, 42, 0.98); border-radius: 8px; }
 .win.popup .wbody { padding: 8px; }
-.win.modal .title { background: #294a7a; }
+.win.modal .title { background: #252a35; border-radius: 7px 7px 0 0; }
 .dim { position: absolute; inset: 0; z-index: 25; background: rgba(204, 204, 204, 0.35); }
 
 /* ---------------------------------------------------------------- widgets */
 .row { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; white-space: nowrap; min-height: 21px; }
 .line { margin-bottom: 4px; }
-.dis { color: #808080; }
+.dis { color: rgba(190, 198, 220, 0.78); }
 .wrap { white-space: normal; overflow-wrap: anywhere; margin-bottom: 4px; }
 .nowrap { white-space: nowrap; overflow: hidden; }
 .yellow { color: #ffff66; }
@@ -79,52 +80,50 @@ body {
 .grey { color: #b3b3b3; }
 .spacing { height: 4px; }
 
-.btn { display: inline-flex; align-items: center; height: 21px; padding: 0 5px; background: rgba(66, 150, 250, 0.4);
+/* ImGui.SmallButton (still used for the small per-row buttons): Button = SecondaryContainer, FrameRounding */
+.btn { display: inline-flex; align-items: center; height: 21px; padding: 0 5px; background: #653c39; border-radius: 6px;
   white-space: nowrap; }
 .btn.small { height: 17px; padding: 0 4px; }
-.btn.hover { background: #4296fa; }
-.btn.off { color: #808080; background: rgba(66, 150, 250, 0.24); }
-.frame { display: inline-flex; align-items: center; height: 21px; padding: 0 5px; background: rgba(41, 74, 122, 0.54);
+.btn.hover { background: #7d5450; }
+.btn.off { opacity: 0.5; }
+.win .mb { height: 21px; } /* MaterialKos.Button: the frame height of this window */
+.frame { display: inline-flex; align-items: center; height: 21px; padding: 0 7px; background: #303540; border-radius: 6px;
   white-space: nowrap; overflow: hidden; }
-.frame.hint { color: #808080; }
-.frame.active { background: rgba(66, 150, 250, 0.4); }
-.frame .caret { display: inline-block; width: 1px; height: 14px; background: #fff; margin-left: 1px; }
-.multi { display: block; height: 150px; padding: 3px 5px; overflow: hidden; position: relative; white-space: pre;
-  background: rgba(41, 74, 122, 0.54); }
+.frame.hint { color: rgba(190, 198, 220, 0.78); }
+.frame.active { background: #3a404c; }
+.frame .caret { display: inline-block; width: 1px; height: 14px; background: #dde2f1; margin-left: 1px; }
+.multi { display: block; height: 150px; padding: 3px 7px; overflow: hidden; position: relative; white-space: pre;
+  background: #303540; border-radius: 6px; }
 .multi.sb { padding-right: 19px; }
 
 .check, .radio { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-.check .box { width: 21px; height: 21px; background: rgba(41, 74, 122, 0.54); position: relative; flex: none; }
-.check.on .box::after { content: ""; position: absolute; left: 6px; top: 3px; width: 6px; height: 11px;
-  border: solid #4296fa; border-width: 0 3px 3px 0; transform: rotate(45deg); }
-.check.off-dis { color: #808080; }
-.radio .dot { width: 21px; height: 21px; border-radius: 50%; background: rgba(41, 74, 122, 0.54); position: relative; flex: none; }
-.radio.on .dot::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: #4296fa; }
+.radio .dot { width: 21px; height: 21px; border-radius: 50%; background: #303540; position: relative; flex: none; }
+.radio.on .dot::after { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: #ffb3ad; } /* CheckMark: Primary */
 
-.tabbar { display: flex; align-items: flex-end; gap: 1px; margin-bottom: 4px; border-bottom: 1px solid #3369ad; height: 22px; }
-.tab { height: 21px; padding: 2px 8px 0; background: rgba(46, 89, 148, 0.86); white-space: nowrap; }
-.tab.sel { background: #3369ad; }
+.tabbar { display: flex; align-items: flex-end; gap: 4px; margin-bottom: 4px; border-bottom: 1px solid #653c39; height: 22px; }
+.tab { height: 21px; padding: 2px 10px 0; background: #1b202a; white-space: nowrap; border-radius: 6px 6px 0 0; }
+.tab.sel { background: #653c39; }
 .tab.trail { margin-left: auto; }
 
-.header { display: flex; align-items: center; gap: 6px; height: 21px; padding: 0 4px; margin-bottom: 4px;
-  background: rgba(66, 150, 250, 0.31); }
+.header { display: flex; align-items: center; gap: 6px; height: 21px; padding: 0 6px; margin-bottom: 4px;
+  background: rgba(101, 60, 57, 0.55); border-radius: 6px; } /* CollapsingHeader: Header */
 .header .tri { font-size: 9px; width: 12px; text-align: center; }
-.child { position: relative; overflow: hidden; border: 1px solid rgba(110, 110, 128, 0.5); padding: 7px; margin-bottom: 4px; }
+.child { position: relative; overflow: hidden; border: 1px solid #3f4759; border-radius: 12px; padding: 7px; margin-bottom: 4px; }
 .child.sb { padding-right: 21px; }
 .sel-row { display: flex; gap: 8px; padding: 0 2px; height: 17px; margin-bottom: 4px; white-space: nowrap; }
-.sel-row.sel { background: rgba(66, 150, 250, 0.31); }
-.sel-row.hover { background: rgba(66, 150, 250, 0.8); }
-.sep { height: 1px; background: rgba(110, 110, 128, 0.5); margin: 4px 0; }
-.combo { display: inline-flex; align-items: center; height: 21px; background: rgba(41, 74, 122, 0.54); white-space: nowrap; }
-.combo span:first-child { flex: 1; padding: 0 5px; overflow: hidden; }
+.sel-row.sel { background: rgba(101, 60, 57, 0.55); border-radius: 4px; }
+.sel-row.hover { background: #2f3542; border-radius: 4px; }
+.sep { height: 1px; background: #3f4759; margin: 4px 0; }
+.combo { display: inline-flex; align-items: center; height: 21px; background: #303540; white-space: nowrap; border-radius: 6px; overflow: hidden; }
+.combo span:first-child { flex: 1; padding: 0 7px; overflow: hidden; }
 .combo .arr { width: 21px; height: 21px; display: inline-flex; align-items: center; justify-content: center;
-  background: rgba(66, 150, 250, 0.4); font-size: 10px; }
+  background: #653c39; font-size: 8px; }
 .slider { display: inline-flex; align-items: center; justify-content: center; position: relative; height: 21px;
-  background: rgba(41, 74, 122, 0.54); }
-.slider .grab { position: absolute; top: 2px; width: 10px; height: 17px; background: #3d85e0; }
+  background: #303540; border-radius: 6px; }
+.slider .grab { position: absolute; top: 2px; width: 10px; height: 17px; background: #ffb3ad; border-radius: 9px; } /* SliderGrab, capsule */
 .slider span.v { position: relative; }
-.tooltip { position: absolute; z-index: 40; padding: 6px 8px; background: rgba(20, 20, 20, 0.94);
-  border: 1px solid rgba(110, 110, 128, 0.5); white-space: pre; }
+.tooltip { position: absolute; z-index: 40; padding: 6px 8px; background: rgba(27, 32, 42, 0.98);
+  border: 1px solid #3f4759; border-radius: 8px; white-space: pre; }
 .tbl td { padding: 0 8px 4px 0; vertical-align: middle; white-space: nowrap; }
 .tbl { border-collapse: collapse; margin-bottom: 4px; }
 
