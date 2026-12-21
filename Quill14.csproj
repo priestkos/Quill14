@@ -12,6 +12,10 @@
   <ItemGroup>
     <Compile Remove="Quill14.Tests/**" />
     <None Remove="Quill14.Tests/**" />
+    <!-- KosLib submodule (the family look): compile its sources only, never its tests or nested obj/ -->
+    <Compile Remove="KosLib/**" />
+    <None Remove="KosLib/**" />
+    <Compile Include="KosLib/src/**/*.cs" />
     <Content Include="Data\words.txt.gz">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <Visible>false</Visible>
